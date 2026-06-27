@@ -1,0 +1,2075 @@
+﻿{
+    "updatedAt":  "2026-05-31T15:27:33.686Z",
+    "createdAt":  "2026-05-23T23:34:53.344Z",
+    "id":  "u9bJxQdiYluNfBT6",
+    "name":  "Dr. Laplagne - Hibrido",
+    "description":  null,
+    "active":  false,
+    "isArchived":  false,
+    "nodes":  [
+                  {
+                      "parameters":  {
+                                         "options":  {
+                                                         "responseMode":  "lastNode"
+                                                     }
+                                     },
+                      "id":  "a0000001-0000-4000-8000-000000000001",
+                      "name":  "Chat Trigger",
+                      "type":  "@n8n/n8n-nodes-langchain.chatTrigger",
+                      "typeVersion":  1.4,
+                      "position":  [
+                                       0,
+                                       0
+                                   ],
+                      "webhookId":  "c1a2b3d4-e5f6-4000-8000-a1b2c3d4e5f6"
+                  },
+                  {
+                      "parameters":  {
+                                         "assignments":  {
+                                                             "assignments":  [
+                                                                                 {
+                                                                                     "id":  "n1",
+                                                                                     "name":  "telefono",
+                                                                                     "value":  "={{ $json.sessionId }}",
+                                                                                     "type":  "string"
+                                                                                 },
+                                                                                 {
+                                                                                     "id":  "n2",
+                                                                                     "name":  "text",
+                                                                                     "value":  "={{ $json.chatInput }}",
+                                                                                     "type":  "string"
+                                                                                 }
+                                                                             ]
+                                                         },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "a0000002-0000-4000-8000-000000000002",
+                      "name":  "Normalize",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       224,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "CREATE TABLE IF NOT EXISTS conversaciones_estado (\n    telefono            VARCHAR(20)  PRIMARY KEY,\n    camino              SMALLINT     CHECK (camino IN (1, 2, 3)),\n    paso_actual         VARCHAR(100),\n    datos_recolectados  JSONB        NOT NULL DEFAULT \u0027{}\u0027,\n    debounce_id         VARCHAR(60),\n    updated_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW()\n);\nCREATE INDEX IF NOT EXISTS idx_conv_updated ON conversaciones_estado (updated_at DESC);\nINSERT INTO conversaciones_estado (telefono, debounce_id, updated_at)\nVALUES ($1, gen_random_uuid()::text, NOW())\nON CONFLICT (telefono) DO UPDATE SET debounce_id = gen_random_uuid()::text, updated_at = NOW()\nRETURNING debounce_id;",
+                                         "options":  {
+                                                         "queryReplacement":  "={{ $json.telefono }}"
+                                                     }
+                                     },
+                      "id":  "a0000003-0000-4000-8000-000000000003",
+                      "name":  "Debounce Write",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.6,
+                      "position":  [
+                                       448,
+                                       0
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "0wC0jD2k8cHDUewd",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "amount":  3
+                                     },
+                      "id":  "a0000004-0000-4000-8000-000000000004",
+                      "name":  "Wait 3s",
+                      "type":  "n8n-nodes-base.wait",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       672,
+                                       0
+                                   ],
+                      "webhookId":  "d4e5f6a1-b2c3-4000-8000-d4e5f6a1b2c3"
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "SELECT COALESCE(paso_actual, \u0027\u0027) AS paso_actual,\n       COALESCE(camino, 0)::int AS camino,\n       COALESCE(datos_recolectados, \u0027{}\u0027) AS datos_recolectados,\n       debounce_id\nFROM conversaciones_estado\nWHERE telefono = $1;",
+                                         "options":  {
+                                                         "queryReplacement":  "={{ $(\"Normalize\").first().json.telefono }}"
+                                                     }
+                                     },
+                      "id":  "a0000005-0000-4000-8000-000000000005",
+                      "name":  "Read Estado",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.6,
+                      "position":  [
+                                       880,
+                                       0
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "0wC0jD2k8cHDUewd",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  3
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "deb-cond",
+                                                                                   "leftValue":  "={{ $(\"Debounce Write\").first().json.debounce_id }}",
+                                                                                   "rightValue":  "={{ $json.debounce_id }}",
+                                                                                   "operator":  {
+                                                                                                    "type":  "string",
+                                                                                                    "operation":  "equals",
+                                                                                                    "name":  "filter.operator.equals"
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "combinator":  "and"
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "a0000006-0000-4000-8000-000000000006",
+                      "name":  "IF Debounce",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.3,
+                      "position":  [
+                                       1104,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "assignments":  {
+                                                             "assignments":  [
+                                                                                 {
+                                                                                     "id":  "m1",
+                                                                                     "name":  "telefono",
+                                                                                     "value":  "={{ $(\"Normalize\").first().json.telefono }}",
+                                                                                     "type":  "string"
+                                                                                 },
+                                                                                 {
+                                                                                     "id":  "m2",
+                                                                                     "name":  "text",
+                                                                                     "value":  "={{ $(\"Normalize\").first().json.text }}",
+                                                                                     "type":  "string"
+                                                                                 },
+                                                                                 {
+                                                                                     "id":  "m3",
+                                                                                     "name":  "paso_actual",
+                                                                                     "value":  "={{ $json.paso_actual || \u0027\u0027 }}",
+                                                                                     "type":  "string"
+                                                                                 },
+                                                                                 {
+                                                                                     "id":  "m4",
+                                                                                     "name":  "camino",
+                                                                                     "value":  "={{ $json.camino ?? 0 }}",
+                                                                                     "type":  "number"
+                                                                                 },
+                                                                                 {
+                                                                                     "id":  "m5",
+                                                                                     "name":  "datos_recolectados",
+                                                                                     "value":  "={{ $json.datos_recolectados ?? {} }}",
+                                                                                     "type":  "object"
+                                                                                 }
+                                                                             ]
+                                                         },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "a0000007-0000-4000-8000-000000000007",
+                      "name":  "Merge State",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       1328,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "INSERT INTO conversaciones_estado (telefono, paso_actual, camino, datos_recolectados, updated_at)\nVALUES ($1, \u0027esperando_opcion\u0027, NULL, \u0027{}\u0027, NOW())\nON CONFLICT (telefono) DO UPDATE SET\n  paso_actual = \u0027esperando_opcion\u0027, camino = NULL,\n  datos_recolectados = \u0027{}\u0027, updated_at = NOW()\nRETURNING \u0027¡Hola! Soy el asistente del consultorio del Dr. Laplagne, hematólogo.\u0027 ||\n  chr(10) || chr(10) ||\n  \u0027¿En qué puedo ayudarte?\u0027 || chr(10) ||\n  \u00271. Primera vez / Derivación\u0027 || chr(10) ||\n  \u00272. Turno de control\u0027 || chr(10) ||\n  \u00273. Receta o consulta\u0027 || chr(10) || chr(10) ||\n  \u0027Escribí el número de tu opción.\u0027 AS output;",
+                                         "options":  {
+                                                         "queryReplacement":  "={{ $json.telefono }}"
+                                                     }
+                                     },
+                      "id":  "a0000009-0000-4000-8000-000000000009",
+                      "name":  "INICIO",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.6,
+                      "position":  [
+                                       1808,
+                                       -1600
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "0wC0jD2k8cHDUewd",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "mode":  "runOnceForEachItem",
+                                         "jsCode":  "// [Fase 2] Lee $json.valor (extraído por AI Agent Router)\n// con fallback a $json.text para inputs que el Router no procesó.\nconst t = (($json.valor != null \u0026\u0026 String($json.valor).trim() !== \u0027\u0027)\n  ? String($json.valor)\n  : ($json.text || \u0027\u0027)).trim();\nconst opts = { \u00271\u0027: \u0027c1_pidiendo_nombre\u0027, \u00272\u0027: \u0027c2_pidiendo_nombre\u0027, \u00273\u0027: \u0027c3_pidiendo_nombre\u0027 };\nconst cams = { \u00271\u0027: 1, \u00272\u0027: 2, \u00273\u0027: 3 };\nconst valido = [\u00271\u0027,\u00272\u0027,\u00273\u0027].includes(t);\nreturn { json: {\n  telefono: $json.telefono,\n  text: $json.text,\n  paso_actual: $json.paso_actual,\n  camino: $json.camino,\n  datos_recolectados: $json.datos_recolectados,\n  valid: valido,\n  next_paso: valido ? opts[t] : $json.paso_actual,\n  next_camino: valido ? cams[t] : ($json.camino || 0),\n  output: valido ? \u0027¿Cuál es tu nombre completo?\u0027 : \u0027Por favor escribí 1, 2 o 3 para elegir una opción.\u0027\n}};"
+                                     },
+                      "id":  "a0000010-0000-4000-8000-000000000010",
+                      "name":  "Code Validate Menu",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       1808,
+                                       -1200
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  3
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "mv",
+                                                                                   "leftValue":  "={{ $json.valid }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "name":  "filter.operator.true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "combinator":  "and"
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "a0000011-0000-4000-8000-000000000011",
+                      "name":  "IF Menu Valid",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.3,
+                      "position":  [
+                                       2032,
+                                       -1200
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "UPDATE conversaciones_estado\nSET paso_actual = $2, camino = $3, updated_at = NOW()\nWHERE telefono = $1\nRETURNING \u0027¿Cuál es tu nombre completo?\u0027 AS output;",
+                                         "options":  {
+                                                         "queryReplacement":  "={{ $json.telefono }},{{ $json.next_paso }},{{ $json.next_camino }}"
+                                                     }
+                                     },
+                      "id":  "a0000012-0000-4000-8000-000000000012",
+                      "name":  "Postgres Menu",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.6,
+                      "position":  [
+                                       2240,
+                                       -1200
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "0wC0jD2k8cHDUewd",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "mode":  "runOnceForEachItem",
+                                         "jsCode":  "// [Fase 2] Lee $json.valor (extraído por AI Agent Router)\n// con fallback a $json.text para inputs que el Router no procesó.\nconst PASOS = {\n  c1_pidiendo_nombre:      { v: esNombre, f: \u0027nombre\u0027,      s: \u0027c1_pidiendo_dni\u0027,         ok: \u0027¿Cuál es tu DNI?\u0027, err: \u0027Ingresá tu nombre completo (solo letras).\u0027 },\n  c2_pidiendo_nombre:      { v: esNombre, f: \u0027nombre\u0027,      s: \u0027c2_pidiendo_dni\u0027,         ok: \u0027¿Cuál es tu DNI?\u0027, err: \u0027Ingresá tu nombre completo (solo letras).\u0027 },\n  c3_pidiendo_nombre:      { v: esNombre, f: \u0027nombre\u0027,      s: \u0027c3_pidiendo_dni\u0027,         ok: \u0027¿Cuál es tu DNI?\u0027, err: \u0027Ingresá tu nombre completo (solo letras).\u0027 },\n  c1_pidiendo_dni:         { v: esDNI,    f: \u0027dni\u0027,         s: \u0027c1_pidiendo_obra_social\u0027, ok: \u0027¿Tenés obra social? Si no tenés, escribí \"particular\".\u0027, err: \u0027El DNI debe tener 7 u 8 dígitos.\u0027 },\n  c2_pidiendo_dni:         { v: esDNI,    f: \u0027dni\u0027,         s: \u0027c2_pidiendo_obra_social\u0027, ok: \u0027¿Tenés obra social? Si no tenés, escribí \"particular\".\u0027, err: \u0027El DNI debe tener 7 u 8 dígitos.\u0027 },\n  c3_pidiendo_dni:         { v: esDNI,    f: \u0027dni\u0027,         s: \u0027c3_eligiendo_tipo\u0027,       ok: \u0027¿Qué necesitás?\\n1. Renovación de receta\\n2. Consulta médica\u0027, err: \u0027El DNI debe tener 7 u 8 dígitos.\u0027 },\n  c1_pidiendo_obra_social: { v: esTexto,  f: \u0027obra_social\u0027, s: \u0027c1_recolectando_motivo\u0027,  ok: \u0027Contame, ¿por qué te derivaron al Dr. Laplagne? (podés escribirlo con tus palabras)\u0027, err: \u0027\u0027 },\n  c2_pidiendo_obra_social: { v: esTexto,  f: \u0027obra_social\u0027, s: \u0027c2_eligiendo_tipo\u0027,       ok: \u0027¿Qué tipo de turno necesitás?\\n1. Solo consultorio\\n2. Consultorio con laboratorio\u0027, err: \u0027\u0027 },\n};\nfunction esNombre(t) { return t.length \u003e 2 \u0026\u0026 /^[a-záéíóúñü\\s]+$/i.test(t); }\nfunction esDNI(t)    { return /^\\d{7,8}$/.test(t); }\nfunction esTexto(t)  { return t.trim().length \u003e 0; }\n\nconst cfg = PASOS[$json.paso_actual];\nif (!cfg) return { json: { telefono: $json.telefono, text: $json.text, paso_actual: $json.paso_actual, camino: $json.camino, datos_recolectados: $json.datos_recolectados, valid: false, output: \u0027No entendí tu mensaje. ¿En qué puedo ayudarte?\u0027 } };\n\nconst texto = (($json.valor != null \u0026\u0026 String($json.valor).trim() !== \u0027\u0027)\n  ? String($json.valor)\n  : ($json.text || \u0027\u0027)).trim();\nconst valido = cfg.v(texto);\nconst datos = { ...($json.datos_recolectados || {}), ...(valido ? { [cfg.f]: texto } : {}) };\nreturn { json: {\n  telefono: $json.telefono,\n  text: $json.text,\n  paso_actual: $json.paso_actual,\n  camino: $json.camino,\n  datos_recolectados: $json.datos_recolectados,\n  valid: valido,\n  output: valido ? cfg.ok : cfg.err,\n  next_paso: valido ? cfg.s : $json.paso_actual,\n  datos_update: JSON.stringify(datos)\n}};"
+                                     },
+                      "id":  "a0000013-0000-4000-8000-000000000013",
+                      "name":  "Code Collect Text",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       1808,
+                                       -800
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  3
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cv",
+                                                                                   "leftValue":  "={{ $json.valid }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "name":  "filter.operator.true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "combinator":  "and"
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "a0000014-0000-4000-8000-000000000014",
+                      "name":  "IF Collect Valid",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.3,
+                      "position":  [
+                                       2032,
+                                       -800
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "UPDATE conversaciones_estado\nSET paso_actual = $2, datos_recolectados = $3::jsonb, updated_at = NOW()\nWHERE telefono = $1\nRETURNING \u0027{{ $json.output }}\u0027 AS output;",
+                                         "options":  {
+                                                         "queryReplacement":  "={{ $json.telefono }},{{ $json.next_paso }},{{ $json.datos_update }}"
+                                                     }
+                                     },
+                      "id":  "a0000015-0000-4000-8000-000000000015",
+                      "name":  "Postgres Collect",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.6,
+                      "position":  [
+                                       2240,
+                                       -800
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "0wC0jD2k8cHDUewd",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "mode":  "runOnceForEachItem",
+                                         "jsCode":  "// [Fase 2] Lee $json.valor (extraído por AI Agent Router)\n// con fallback a $json.text para inputs que el Router no procesó.\nconst TIPOS = {\n  c2_eligiendo_tipo: {\n    map:  { \u00271\u0027: \u0027consultorio\u0027, \u00272\u0027: \u0027consultorio_laboratorio\u0027 },\n    next: { \u00271\u0027: \u0027c2_pidiendo_fecha\u0027, \u00272\u0027: \u0027c2_pidiendo_fecha\u0027 },\n    ok:   \u0027¿Qué día preferís para el turno? Atendemos lunes a viernes.\u0027,\n    err:  \u0027¿Qué tipo de turno?\\n1. Solo consultorio\\n2. Consultorio con laboratorio\u0027\n  },\n  c3_eligiendo_tipo: {\n    map:  { \u00271\u0027: \u0027receta\u0027, \u00272\u0027: \u0027consulta\u0027 },\n    next: { \u00271\u0027: \u0027c3_esperando_foto_cajas\u0027, \u00272\u0027: \u0027c3_recolectando_descripcion\u0027 },\n    ok:   { \u00271\u0027: \u0027Enviá una foto de las cajas de los medicamentos que necesitás renovar.\u0027, \u00272\u0027: \u0027Describí brevemente tu consulta.\u0027 },\n    err:  \u0027¿Qué necesitás?\\n1. Renovación de receta\\n2. Consulta médica\u0027\n  }\n};\nconst cfg = TIPOS[$json.paso_actual];\nif (!cfg) return { json: { telefono: $json.telefono, text: $json.text, paso_actual: $json.paso_actual, camino: $json.camino, datos_recolectados: $json.datos_recolectados, valid: false, output: \u0027No entendí tu mensaje.\u0027 } };\n\nconst opcion = (($json.valor != null \u0026\u0026 String($json.valor).trim() !== \u0027\u0027)\n  ? String($json.valor)\n  : ($json.text || \u0027\u0027)).trim();\nconst valido = [\u00271\u0027,\u00272\u0027].includes(opcion);\nconst tipo = valido ? cfg.map[opcion] : null;\nconst okMsg = valido ? (typeof cfg.ok === \u0027object\u0027 ? cfg.ok[opcion] : cfg.ok) : cfg.err;\nconst datos = { ...($json.datos_recolectados || {}), ...(valido ? { tipo_elegido: tipo } : {}) };\nreturn { json: {\n  telefono: $json.telefono,\n  text: $json.text,\n  paso_actual: $json.paso_actual,\n  camino: $json.camino,\n  datos_recolectados: $json.datos_recolectados,\n  valid: valido,\n  output: okMsg,\n  next_paso: valido ? cfg.next[opcion] : $json.paso_actual,\n  datos_update: JSON.stringify(datos)\n}};"
+                                     },
+                      "id":  "a0000016-0000-4000-8000-000000000016",
+                      "name":  "Code Choose Type",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       1808,
+                                       -400
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  3
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "tv",
+                                                                                   "leftValue":  "={{ $json.valid }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "name":  "filter.operator.true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "combinator":  "and"
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "a0000017-0000-4000-8000-000000000017",
+                      "name":  "IF Type Valid",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.3,
+                      "position":  [
+                                       2032,
+                                       -400
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "UPDATE conversaciones_estado\nSET paso_actual = $2, datos_recolectados = $3::jsonb, updated_at = NOW()\nWHERE telefono = $1\nRETURNING \u0027{{ $json.output }}\u0027 AS output;",
+                                         "options":  {
+                                                         "queryReplacement":  "={{ $json.telefono }},{{ $json.next_paso }},{{ $json.datos_update }}"
+                                                     }
+                                     },
+                      "id":  "a0000018-0000-4000-8000-000000000018",
+                      "name":  "Postgres Type",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.6,
+                      "position":  [
+                                       2240,
+                                       -400
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "0wC0jD2k8cHDUewd",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "promptType":  "define",
+                                         "text":  "={{ $json.text }}",
+                                         "options":  {
+                                                         "systemMessage":  "=Sos un asistente administrativo del consultorio del Dr. Laplagne, hematólogo.\nTu ÚNICA función es recolectar el motivo de derivación.\n\nREGLAS CRÍTICAS - NUNCA LAS VIOLES:\n- NO sos médico. NO evaluás urgencia ni gravedad de síntomas.\n- NO hacés preguntas clínicas. NO sugerís diagnósticos ni categorías médicas.\n- NO opinás sobre el estado del paciente. NO recomendás tratamientos ni estudios.\n- Recolectás la información TAL COMO la proporciona el paciente, sin interpretarla.\n- Todas las decisiones clínicas las toma el Dr. Laplagne.\n\nDATOS YA RECOLECTADOS:\n={{ JSON.stringify($json.datos_recolectados) }}\n\nOBJETIVO: Recolectar exactamente dos datos:\n1. Motivo declarado por el paciente (con sus propias palabras)\n2. Quién o qué lo derivó (médico, institución, propia iniciativa, etc.)\n\nSi ya tenés AMBOS datos, respondé EXACTAMENTE con este JSON (nada más):\n{\"completo\": true, \"motivo_textual\": \"...\", \"derivacion\": \"...\"}\n\nSi falta alguno, hacé UNA sola pregunta administrativa simple para obtenerlo.",
+                                                         "maxIterations":  3,
+                                                         "returnIntermediateSteps":  false
+                                                     }
+                                     },
+                      "id":  "a0000019-0000-4000-8000-000000000019",
+                      "name":  "AI Agent C1",
+                      "type":  "@n8n/n8n-nodes-langchain.agent",
+                      "typeVersion":  3.1,
+                      "position":  [
+                                       1840,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "model":  {
+                                                       "__rl":  true,
+                                                       "mode":  "list",
+                                                       "value":  "gpt-4o-mini",
+                                                       "cachedResultName":  "gpt-4o-mini"
+                                                   },
+                                         "builtInTools":  {
+
+                                                          },
+                                         "options":  {
+                                                         "maxTokens":  400,
+                                                         "temperature":  0.2
+                                                     }
+                                     },
+                      "id":  "a0000020-0000-4000-8000-000000000020",
+                      "name":  "OpenAI C1",
+                      "type":  "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+                      "typeVersion":  1.3,
+                      "position":  [
+                                       1840,
+                                       224
+                                   ],
+                      "credentials":  {
+                                          "openAiApi":  {
+                                                            "id":  "YwyRXe1ygLuOEcrz",
+                                                            "name":  "OpenAI account"
+                                                        }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "mode":  "runOnceForEachItem",
+                                         "jsCode":  "const resp = ($json.output || \u0027\u0027).trim();\nlet completo = false, motivo = \u0027\u0027, derivacion = \u0027\u0027;\ntry {\n  const m = resp.match(/\\{[\\s\\S]*\\}/);\n  if (m) {\n    const p = JSON.parse(m[0]);\n    if (p.completo === true) { completo = true; motivo = p.motivo_textual || \u0027\u0027; derivacion = p.derivacion || \u0027\u0027; }\n  }\n} catch(e) {}\nconst datos = { ...($(\u0027Merge State\u0027).first().json.datos_recolectados || {}), ...(completo ? { motivo_textual: motivo, derivacion } : {}) };\nreturn { json: {\n  telefono: $(\u0027Merge State\u0027).first().json.telefono,\n  text: $(\u0027Merge State\u0027).first().json.text,\n  paso_actual: $(\u0027Merge State\u0027).first().json.paso_actual,\n  datos_recolectados: $(\u0027Merge State\u0027).first().json.datos_recolectados,\n  c1_completo: completo,\n  datos_update: JSON.stringify(datos),\n  output: completo ? \u0027¡Gracias! Un momento...\u0027 : resp\n}};"
+                                     },
+                      "id":  "a0000021-0000-4000-8000-000000000021",
+                      "name":  "Code Parse C1",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       2144,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  3
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "c1c",
+                                                                                   "leftValue":  "={{ $json.c1_completo }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "name":  "filter.operator.true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "combinator":  "and"
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "a0000022-0000-4000-8000-000000000022",
+                      "name":  "IF C1 Complete",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.3,
+                      "position":  [
+                                       2384,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "UPDATE conversaciones_estado\nSET paso_actual = \u0027c1_esperando_estudios\u0027, datos_recolectados = $2::jsonb, updated_at = NOW()\nWHERE telefono = $1\nRETURNING \u0027¡Gracias! ¿Tenés estudios o análisis previos relacionados? Si tenés, comentalo o enviá una foto. Si no tenés, escribí \"no\".\u0027 AS output;",
+                                         "options":  {
+                                                         "queryReplacement":  "={{ $json.telefono }},{{ $json.datos_update }}"
+                                                     }
+                                     },
+                      "id":  "a0000023-0000-4000-8000-000000000023",
+                      "name":  "Postgres C1 Update",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.6,
+                      "position":  [
+                                       2608,
+                                       0
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "0wC0jD2k8cHDUewd",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "WITH p AS (\n  INSERT INTO pacientes (telefono, nombre, dni, obra_social, tipo_paciente)\n  VALUES ($1, $2, $3, $4, \u0027primera_vez\u0027)\n  ON CONFLICT (telefono) DO UPDATE SET\n    nombre = EXCLUDED.nombre, dni = EXCLUDED.dni,\n    obra_social = EXCLUDED.obra_social, tipo_paciente = \u0027primera_vez\u0027\n),\ns AS (\n  INSERT INTO solicitudes_primera_vez (paciente_telefono, motivo_derivacion)\n  VALUES ($1, $5)\n),\nr AS (\n  UPDATE conversaciones_estado\n  SET paso_actual = NULL, camino = NULL, datos_recolectados = \u0027{}\u0027,\n      debounce_id = NULL, updated_at = NOW()\n  WHERE telefono = $1\n)\nSELECT \u0027¡Gracias! Tu solicitud fue registrada. El Dr. Laplagne va a revisar tu caso y te va a contactar para coordinar tu primera consulta. Ante cualquier duda podés escribirnos.\u0027 AS output;",
+                                         "options":  {
+                                                         "queryReplacement":  "={{ $json.telefono }},{{ $json.datos_recolectados.nombre }},{{ $json.datos_recolectados.dni }},{{ $json.datos_recolectados.obra_social }},{{ ($json.datos_recolectados.motivo_textual || \"\") + \" | Derivacion: \" + ($json.datos_recolectados.derivacion || \"\") + \" | Estudios: \" + $json.text }}"
+                                                     }
+                                     },
+                      "id":  "a0000024-0000-4000-8000-000000000024",
+                      "name":  "Postgres C1 FINAL",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.6,
+                      "position":  [
+                                       1808,
+                                       400
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "0wC0jD2k8cHDUewd",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "mode":  "runOnceForEachItem",
+                                         "jsCode":  "// [Fase 2] Lee la fecha del campo $json.valor que pobló el AI Agent Router\n// (antes leía del nodo HTTP Date Parse, eliminado en Fase 1).\n// Si no hay valor del Router, intenta extraer la fecha del texto crudo como fallback.\nconst valorRouter = ($json.valor || \u0027\u0027).toString().trim();\nconst fallback   = ($json.text  || \u0027\u0027).toString().trim();\nconst candidato  = valorRouter || fallback;\nconst match      = candidato.match(/\\d{4}-\\d{2}-\\d{2}/);\nconst fecha      = match ? match[0] : null;\n\nlet valido = false;\nlet output = \u0027No pude interpretar la fecha. ¿Podés escribirla como DD/MM/AAAA?\u0027;\nif (fecha) {\n  const d   = new Date(fecha + \u0027T12:00:00-03:00\u0027);\n  const dia = d.getDay();\n  valido = d \u003e new Date() \u0026\u0026 dia \u003e= 1 \u0026\u0026 dia \u003c= 5;\n  if (!valido) output = \u0027Esa fecha no tiene atención. El Dr. atiende lunes a viernes. ¿Qué otro día preferís?\u0027;\n}\n\nreturn { json: {\n  telefono: $json.telefono,\n  text: $json.text,\n  paso_actual: $json.paso_actual,\n  datos_recolectados: $json.datos_recolectados,\n  fecha_parsed: fecha,\n  valid: valido,\n  output\n}};"
+                                     },
+                      "id":  "a0000026-0000-4000-8000-000000000026",
+                      "name":  "Code Extract Fecha",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       2032,
+                                       800
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  3
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "fv",
+                                                                                   "leftValue":  "={{ $json.valid }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "name":  "filter.operator.true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "combinator":  "and"
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "a0000027-0000-4000-8000-000000000027",
+                      "name":  "IF Fecha Valid",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.3,
+                      "position":  [
+                                       2240,
+                                       800
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "WITH horarios AS (\n  SELECT to_char(hb.hora, \u0027HH24:MI\u0027) AS hora\n  FROM horarios_base hb\n  WHERE hb.dia_semana = EXTRACT(DOW FROM $2::date)\n    AND hb.activo\n    AND hb.hora NOT IN (\n      SELECT t.hora FROM turnos_v2 t\n      WHERE t.fecha = $2::date AND t.estado = \u0027confirmado\u0027\n    )\n    AND NOT EXISTS (\n      SELECT 1 FROM bloqueos_agenda ba\n      WHERE $2::date BETWEEN ba.fecha_desde AND ba.fecha_hasta\n        AND (ba.hora_desde IS NULL OR hb.hora \u003e= ba.hora_desde)\n        AND (ba.hora_hasta IS NULL OR hb.hora \u003c ba.hora_hasta)\n    )\n  ORDER BY hb.hora\n),\nhay AS (SELECT COUNT(*) AS n FROM horarios),\nupd AS (\n  UPDATE conversaciones_estado\n  SET\n    paso_actual = CASE WHEN (SELECT n FROM hay) \u003e 0 THEN \u0027c2_eligiendo_horario\u0027 ELSE paso_actual END,\n    datos_recolectados = CASE WHEN (SELECT n FROM hay) \u003e 0\n      THEN datos_recolectados || jsonb_build_object(\u0027fecha_preferida\u0027, $2)\n      ELSE datos_recolectados END,\n    updated_at = NOW()\n  WHERE telefono = $1\n)\nSELECT CASE\n  WHEN (SELECT n FROM hay) = 0 THEN\n    \u0027No hay horarios disponibles para el \u0027 || to_char($2::date, \u0027DD/MM/YYYY\u0027) ||\n    \u0027. Elegí otra fecha (lunes a viernes).\u0027\n  ELSE\n    \u0027Horarios disponibles para el \u0027 || to_char($2::date, \u0027DD/MM/YYYY\u0027) || \u0027:\u0027 || chr(10) ||\n    (SELECT string_agg(\u0027• \u0027 || hora, chr(10) ORDER BY hora) FROM horarios) ||\n    chr(10) || chr(10) || \u0027Escribí el horario que preferís (formato HH:MM).\u0027\nEND AS output\nFROM hay;",
+                                         "options":  {
+                                                         "queryReplacement":  "={{ $json.telefono }},{{ $json.fecha_parsed }}"
+                                                     }
+                                     },
+                      "id":  "a0000028-0000-4000-8000-000000000028",
+                      "name":  "Postgres C2 Horarios",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.6,
+                      "position":  [
+                                       2464,
+                                       800
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "0wC0jD2k8cHDUewd",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "mode":  "runOnceForEachItem",
+                                         "jsCode":  "// [Fase 2] Lee $json.valor (extraído por AI Agent Router)\n// con fallback a $json.text para inputs que el Router no procesó.\nconst t = (($json.valor != null \u0026\u0026 String($json.valor).trim() !== \u0027\u0027)\n  ? String($json.valor)\n  : ($json.text || \u0027\u0027)).trim();\nconst valido = /^\\d{1,2}:\\d{2}$/.test(t);\nreturn { json: {\n  telefono: $json.telefono,\n  text: $json.text,\n  paso_actual: $json.paso_actual,\n  camino: $json.camino,\n  datos_recolectados: $json.datos_recolectados,\n  valid: valido,\n  horario_text: valido ? t : null,\n  output: valido ? \u0027¡Perfecto! Registrando tu turno...\u0027 : \u0027No reconocí ese horario. Escribí en formato HH:MM (ejemplo: 10:00).\u0027\n}};"
+                                     },
+                      "id":  "a0000029-0000-4000-8000-000000000029",
+                      "name":  "Code C2 Horario",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       1808,
+                                       1200
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  3
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "hv",
+                                                                                   "leftValue":  "={{ $json.valid }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "name":  "filter.operator.true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "combinator":  "and"
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "a0000030-0000-4000-8000-000000000030",
+                      "name":  "IF Horario Valid",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.3,
+                      "position":  [
+                                       2032,
+                                       1200
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "WITH p AS (\n  INSERT INTO pacientes (telefono, nombre, dni, obra_social, tipo_paciente)\n  VALUES ($1, $2, $3, $4, \u0027control\u0027)\n  ON CONFLICT (telefono) DO UPDATE SET\n    nombre = EXCLUDED.nombre, dni = EXCLUDED.dni,\n    obra_social = EXCLUDED.obra_social, tipo_paciente = \u0027control\u0027\n),\nt AS (\n  INSERT INTO turnos_v2 (paciente_telefono, fecha, hora, tipo_consulta)\n  VALUES ($1, $5::date, $6::time, $7)\n),\nr AS (\n  UPDATE conversaciones_estado\n  SET paso_actual = NULL, camino = NULL, datos_recolectados = \u0027{}\u0027,\n      debounce_id = NULL, updated_at = NOW()\n  WHERE telefono = $1\n)\nSELECT \u0027¡Listo! Tu turno está confirmado para el \u0027 || to_char($5::date, \u0027DD/MM/YYYY\u0027) ||\n  \u0027 a las \u0027 || $6 ||\n  \u0027. El Dr. Laplagne te espera. Ante cualquier consulta podés escribirnos.\u0027 AS output;",
+                                         "options":  {
+                                                         "queryReplacement":  "={{ $json.telefono }},{{ $json.datos_recolectados.nombre }},{{ $json.datos_recolectados.dni }},{{ $json.datos_recolectados.obra_social }},{{ $json.datos_recolectados.fecha_preferida }},{{ $json.horario_text }},{{ $json.datos_recolectados.tipo_elegido }}"
+                                                     }
+                                     },
+                      "id":  "a0000031-0000-4000-8000-000000000031",
+                      "name":  "Postgres C2 FINAL",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.6,
+                      "position":  [
+                                       2240,
+                                       1200
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "0wC0jD2k8cHDUewd",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "mode":  "runOnceForEachItem",
+                                         "jsCode":  "const t = ($json.text || \u0027\u0027).trim() || \u0027foto_recibida\u0027;\nconst datos = { ...($json.datos_recolectados || {}), foto_cajas: t };\nreturn { json: {\n  telefono: $json.telefono,\n  text: $json.text,\n  paso_actual: $json.paso_actual,\n  camino: $json.camino,\n  datos_recolectados: $json.datos_recolectados,\n  datos_update: JSON.stringify(datos),\n  output: \u0027¿Tenés alguna orden médica de tu obra social para adjuntar? Es necesaria. Si no tenés, escribí \"no\".\u0027\n}};"
+                                     },
+                      "id":  "a0000032-0000-4000-8000-000000000032",
+                      "name":  "Code C3 Foto",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       1808,
+                                       1600
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "UPDATE conversaciones_estado\nSET paso_actual = \u0027c3_esperando_orden\u0027, datos_recolectados = $2::jsonb, updated_at = NOW()\nWHERE telefono = $1\nRETURNING \u0027¿Tenés alguna orden médica de tu obra social para adjuntar? Es necesaria para procesar el pedido. Si no tenés, escribí \"no\".\u0027 AS output;",
+                                         "options":  {
+                                                         "queryReplacement":  "={{ $json.telefono }},{{ $json.datos_update }}"
+                                                     }
+                                     },
+                      "id":  "a0000033-0000-4000-8000-000000000033",
+                      "name":  "Postgres C3 Foto",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.6,
+                      "position":  [
+                                       2032,
+                                       1600
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "0wC0jD2k8cHDUewd",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "promptType":  "define",
+                                         "text":  "={{ $json.text }}",
+                                         "options":  {
+                                                         "systemMessage":  "=Sos un asistente administrativo del consultorio del Dr. Laplagne, hematólogo.\nTu ÚNICA función es recolectar una descripción breve de la consulta médica.\n\nREGLAS CRÍTICAS - NUNCA LAS VIOLES:\n- NO sos médico. NO evaluás urgencia ni gravedad de síntomas.\n- NO hacés preguntas clínicas. NO sugerís diagnósticos ni categorías médicas.\n- NO opinás sobre el estado del paciente. NO recomendás tratamientos ni estudios.\n- Recolectás la información TAL COMO la proporciona el paciente, sin interpretarla.\n- Todas las decisiones clínicas las toma el Dr. Laplagne.\n\nDATOS YA RECOLECTADOS:\n={{ JSON.stringify($json.datos_recolectados) }}\n\nOBJETIVO: Recolectar una descripción breve de la consulta médica del paciente.\n\nCuando el paciente haya dado una descripción suficiente (mínimo una oración), respondé EXACTAMENTE con este JSON (nada más):\n{\"completo\": true, \"descripcion\": \"...\"}\n\nSi no ha dado ninguna descripción, pedile que la describa brevemente con UNA pregunta simple.",
+                                                         "maxIterations":  3,
+                                                         "returnIntermediateSteps":  false
+                                                     }
+                                     },
+                      "id":  "a0000034-0000-4000-8000-000000000034",
+                      "name":  "AI Agent C3",
+                      "type":  "@n8n/n8n-nodes-langchain.agent",
+                      "typeVersion":  3.1,
+                      "position":  [
+                                       1808,
+                                       2000
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "model":  {
+                                                       "__rl":  true,
+                                                       "mode":  "list",
+                                                       "value":  "gpt-4o-mini",
+                                                       "cachedResultName":  "gpt-4o-mini"
+                                                   },
+                                         "builtInTools":  {
+
+                                                          },
+                                         "options":  {
+                                                         "maxTokens":  300,
+                                                         "temperature":  0.2
+                                                     }
+                                     },
+                      "id":  "a0000035-0000-4000-8000-000000000035",
+                      "name":  "OpenAI C3",
+                      "type":  "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+                      "typeVersion":  1.3,
+                      "position":  [
+                                       1808,
+                                       2224
+                                   ],
+                      "credentials":  {
+                                          "openAiApi":  {
+                                                            "id":  "YwyRXe1ygLuOEcrz",
+                                                            "name":  "OpenAI account"
+                                                        }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "mode":  "runOnceForEachItem",
+                                         "jsCode":  "const resp = ($json.output || \u0027\u0027).trim();\nlet completo = false, descripcion = \u0027\u0027;\ntry {\n  const m = resp.match(/\\{[\\s\\S]*\\}/);\n  if (m) {\n    const p = JSON.parse(m[0]);\n    if (p.completo === true) { completo = true; descripcion = p.descripcion || \u0027\u0027; }\n  }\n} catch(e) {}\nconst datos = { ...($(\u0027Merge State\u0027).first().json.datos_recolectados || {}), ...(completo ? { descripcion } : {}) };\nreturn { json: {\n  telefono: $(\u0027Merge State\u0027).first().json.telefono,\n  text: $(\u0027Merge State\u0027).first().json.text,\n  paso_actual: $(\u0027Merge State\u0027).first().json.paso_actual,\n  datos_recolectados: $(\u0027Merge State\u0027).first().json.datos_recolectados,\n  c3_completo: completo,\n  datos_update: JSON.stringify(datos),\n  output: completo ? \u0027¡Gracias! Un momento...\u0027 : resp\n}};"
+                                     },
+                      "id":  "a0000036-0000-4000-8000-000000000036",
+                      "name":  "Code Parse C3",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       2032,
+                                       2000
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  3
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "c3c",
+                                                                                   "leftValue":  "={{ $json.c3_completo }}",
+                                                                                   "rightValue":  "",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "name":  "filter.operator.true",
+                                                                                                    "singleValue":  true
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "combinator":  "and"
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "a0000037-0000-4000-8000-000000000037",
+                      "name":  "IF C3 Complete",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.3,
+                      "position":  [
+                                       2240,
+                                       2000
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "UPDATE conversaciones_estado\nSET paso_actual = \u0027c3_esperando_orden\u0027, datos_recolectados = $2::jsonb, updated_at = NOW()\nWHERE telefono = $1\nRETURNING \u0027¡Gracias! Registramos tu descripción. ¿Tenés una orden médica de tu obra social para adjuntar? Si no tenés, escribí \"no\".\u0027 AS output;",
+                                         "options":  {
+                                                         "queryReplacement":  "={{ $json.telefono }},{{ $json.datos_update }}"
+                                                     }
+                                     },
+                      "id":  "a0000038-0000-4000-8000-000000000038",
+                      "name":  "Postgres C3 Desc",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.6,
+                      "position":  [
+                                       2464,
+                                       2000
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "0wC0jD2k8cHDUewd",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "operation":  "executeQuery",
+                                         "query":  "WITH p AS (\n  INSERT INTO pacientes (telefono, nombre, dni, obra_social, tipo_paciente)\n  VALUES ($1, $2, $3, \u0027particular\u0027, COALESCE($4, \u0027control\u0027))\n  ON CONFLICT (telefono) DO UPDATE SET\n    nombre = EXCLUDED.nombre, dni = EXCLUDED.dni\n),\nrc AS (\n  INSERT INTO recetas_consultas (paciente_telefono, tipo, descripcion)\n  VALUES ($1, $5, NULLIF($6, \u0027\u0027))\n),\nr AS (\n  UPDATE conversaciones_estado\n  SET paso_actual = NULL, camino = NULL, datos_recolectados = \u0027{}\u0027,\n      debounce_id = NULL, updated_at = NOW()\n  WHERE telefono = $1\n)\nSELECT \u0027¡Gracias! Tu pedido fue registrado. El Dr. Laplagne va a revisarlo y te contactará a la brevedad. Recordá que sin la orden médica de tu obra social el Dr. no puede procesar el pedido.\u0027 AS output;",
+                                         "options":  {
+                                                         "queryReplacement":  "={{ $json.telefono }},{{ $json.datos_recolectados.nombre }},{{ $json.datos_recolectados.dni }},{{ $json.datos_recolectados.tipo_elegido }},{{ $json.datos_recolectados.tipo_elegido }},{{ $json.datos_recolectados.descripcion || $json.text }}"
+                                                     }
+                                     },
+                      "id":  "a0000039-0000-4000-8000-000000000039",
+                      "name":  "Postgres C3 FINAL",
+                      "type":  "n8n-nodes-base.postgres",
+                      "typeVersion":  2.6,
+                      "position":  [
+                                       1808,
+                                       2400
+                                   ],
+                      "credentials":  {
+                                          "postgres":  {
+                                                           "id":  "0wC0jD2k8cHDUewd",
+                                                           "name":  "Postgres account"
+                                                       }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "content":  "## INFRAESTRUCTURA\nChat Trigger → Normalize → Debounce Write (CREATE TABLE + UPSERT debounce_id) → Wait 3s → Read Estado → IF Debounce (match?) → Merge State → Switch Router\n\n**Debounce**: evita doble procesamiento. Si otro mensaje llega en los 3s, sobreescribe debounce_id y el primero se descarta.\n**Merge State**: combina datos del trigger (telefono, text) con el estado de la BD (paso_actual, datos_recolectados).",
+                                         "height":  260,
+                                         "width":  780,
+                                         "color":  4
+                                     },
+                      "id":  "sk000001-0000-4000-8000-000000000001",
+                      "name":  "Sticky INFRA",
+                      "type":  "n8n-nodes-base.stickyNote",
+                      "typeVersion":  1,
+                      "position":  [
+                                       -224,
+                                       -288
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "content":  "## INICIO\npaso_actual = \u0027\u0027 (nuevo usuario o reset)\nReset completo del estado → saludo + menú",
+                                         "width":  320,
+                                         "color":  5
+                                     },
+                      "id":  "sk000002-0000-4000-8000-000000000002",
+                      "name":  "Sticky INICIO",
+                      "type":  "n8n-nodes-base.stickyNote",
+                      "typeVersion":  1,
+                      "position":  [
+                                       1712,
+                                       -1728
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "content":  "## MENÚ\npaso_actual = \u0027esperando_opcion\u0027\nValida 1/2/3 → actualiza paso + camino",
+                                         "width":  320,
+                                         "color":  5
+                                     },
+                      "id":  "sk000003-0000-4000-8000-000000000003",
+                      "name":  "Sticky MENU",
+                      "type":  "n8n-nodes-base.stickyNote",
+                      "typeVersion":  1,
+                      "position":  [
+                                       1712,
+                                       -1328
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "content":  "## COMPARTIDOS\n**Collect Text** (c1/c2/c3 nombre, dni, obra_social)\n**Choose Type** (c2/c3 eligiendo_tipo)\nConfig-table pattern: 1 nodo maneja 8+ pasos.",
+                                         "height":  260,
+                                         "width":  320,
+                                         "color":  6
+                                     },
+                      "id":  "sk000004-0000-4000-8000-000000000004",
+                      "name":  "Sticky SHARED",
+                      "type":  "n8n-nodes-base.stickyNote",
+                      "typeVersion":  1,
+                      "position":  [
+                                       1712,
+                                       -928
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "content":  "## CAMINO 1 - Primera vez\nc1_recolectando_motivo: AI Agent (gpt-4o-mini) + parse JSON\nc1_esperando_estudios: FINAL (INSERT paciente + solicitud_primera_vez)",
+                                         "height":  200,
+                                         "width":  320,
+                                         "color":  7
+                                     },
+                      "id":  "sk000005-0000-4000-8000-000000000005",
+                      "name":  "Sticky C1",
+                      "type":  "n8n-nodes-base.stickyNote",
+                      "typeVersion":  1,
+                      "position":  [
+                                       1712,
+                                       -128
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "content":  "## CAMINO 2 - Control/Turno\nc2_pidiendo_fecha: OpenAI parse fecha + validar lun-vie + horarios disponibles\nc2_eligiendo_horario: validar formato HH:MM + FINAL (INSERT turno)",
+                                         "height":  220,
+                                         "width":  320,
+                                         "color":  3
+                                     },
+                      "id":  "sk000006-0000-4000-8000-000000000006",
+                      "name":  "Sticky C2",
+                      "type":  "n8n-nodes-base.stickyNote",
+                      "typeVersion":  1,
+                      "position":  [
+                                       1712,
+                                       688
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "content":  "## CAMINO 3 - Receta/Consulta\nc3_esperando_foto_cajas: acepta foto o texto + UPDATE\nc3_recolectando_descripcion: AI Agent + parse JSON\nc3_esperando_orden: FINAL (INSERT receta_consulta)",
+                                         "height":  240,
+                                         "width":  320,
+                                         "color":  3
+                                     },
+                      "id":  "sk000007-0000-4000-8000-000000000007",
+                      "name":  "Sticky C3",
+                      "type":  "n8n-nodes-base.stickyNote",
+                      "typeVersion":  1,
+                      "position":  [
+                                       1712,
+                                       1488
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "mode":  "rules",
+                                         "rules":  {
+                                                       "values":  [
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  3
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "pr-init",
+                                                                                                                    "leftValue":  "={{ ($json.paso_actual || \"\").trim() }}",
+                                                                                                                    "rightValue":  "",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals",
+                                                                                                                                     "name":  "filter.operator.equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "inicio"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  3
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "pr-c1est",
+                                                                                                                    "leftValue":  "={{ $json.paso_actual }}",
+                                                                                                                    "rightValue":  "c1_esperando_estudios",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals",
+                                                                                                                                     "name":  "filter.operator.equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "c1_estudios"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  3
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "pr-c3foto",
+                                                                                                                    "leftValue":  "={{ $json.paso_actual }}",
+                                                                                                                    "rightValue":  "c3_esperando_foto_cajas",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals",
+                                                                                                                                     "name":  "filter.operator.equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "c3_foto"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  3
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "pr-c3ord",
+                                                                                                                    "leftValue":  "={{ $json.paso_actual }}",
+                                                                                                                    "rightValue":  "c3_esperando_orden",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals",
+                                                                                                                                     "name":  "filter.operator.equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "c3_orden"
+                                                                      }
+                                                                  ]
+                                                   },
+                                         "options":  {
+                                                         "fallbackOutput":  "extra",
+                                                         "renameFallbackOutput":  "otro"
+                                                     }
+                                     },
+                      "id":  "91c369fa-66de-4af6-960e-36084d4c8fcd",
+                      "name":  "Pre-Router Switch",
+                      "type":  "n8n-nodes-base.switch",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       1552,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "model":  {
+                                                       "__rl":  true,
+                                                       "mode":  "list",
+                                                       "value":  "gpt-4o-mini",
+                                                       "cachedResultName":  "gpt-4o-mini"
+                                                   },
+                                         "options":  {
+                                                         "temperature":  0,
+                                                         "maxTokens":  100,
+                                                         "responseFormat":  "json_object"
+                                                     }
+                                     },
+                      "id":  "e595e8ea-5875-45b7-8db2-d060239f79cf",
+                      "name":  "OpenAI Router",
+                      "type":  "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+                      "typeVersion":  1.3,
+                      "position":  [
+                                       1776,
+                                       -1976
+                                   ],
+                      "credentials":  {
+                                          "openAiApi":  {
+                                                            "id":  "YwyRXe1ygLuOEcrz",
+                                                            "name":  "OpenAI account"
+                                                        }
+                                      }
+                  },
+                  {
+                      "parameters":  {
+                                         "promptType":  "define",
+                                         "text":  "=Mensaje del paciente: {{ $json.text }}\nPaso actual: {{ $json.paso_actual }}\nDatos recolectados: {{ JSON.stringify($json.datos_recolectados) }}\nFecha de hoy: {{ $now.toFormat(\u0027yyyy-MM-dd\u0027) }}",
+                                         "options":  {
+                                                         "systemMessage":  "=Sos un clasificador de intenciones para un bot de turnos de un consultorio médico. Tu única tarea es identificar la intención del paciente y extraer el valor relevante.\n\nCONTEXTO QUE RECIBÍS:\n- mensaje: lo que escribió el paciente\n- paso_actual: en qué paso del flujo está la conversación\n- datos_recolectados: información ya capturada\n- fecha_actual: fecha de hoy para parsear fechas relativas\n\nPASOS POSIBLES DEL FLUJO:\n- esperando_opcion / menu_inicial: paciente elige 1, 2 o 3\n- c1/c2/c3_pidiendo_nombre: pide nombre\n- c1/c2/c3_pidiendo_dni: pide DNI\n- c1/c2_pidiendo_obra_social: pide obra social\n- c2_eligiendo_tipo: tipo de turno (1=consultorio, 2=con laboratorio)\n- c2_pidiendo_fecha: pide fecha\n- c2_pidiendo_horario: pide horario\n- c1_recolectando_motivo: motivo de derivación\n- c3_eligiendo_tipo: tipo (1=receta, 2=consulta)\n- c3_recolectando_descripcion: descripción libre\n\nINTENCIONES POSIBLES (usar EXACTAMENTE estos nombres):\n- elegir_opcion_menu: paciente elige opción del menú principal\n- proveer_nombre: paciente da su nombre\n- proveer_dni: paciente da su DNI\n- proveer_obra_social: paciente da su obra social\n- elegir_tipo_turno: paciente elige tipo turno (1 o 2)\n- elegir_tipo_consulta: paciente elige receta o consulta (1 o 2)\n- indicar_fecha: paciente menciona una fecha\n- indicar_horario: paciente menciona un horario\n- describir_motivo: paciente describe motivo o consulta libre\n- consultar_otra_cosa: paciente cambia de tema\n- no_clara: no se puede determinar la intención\n\nREGLAS DE EXTRACCIÓN DE VALORES:\n\n1. elegir_opcion_menu: valor debe ser \u00271\u0027, \u00272\u0027 o \u00273\u0027\n   - \u0027control\u0027, \u0027turno de control\u0027 → \u00272\u0027\n   - \u0027primera vez\u0027, \u0027me derivaron\u0027, \u0027soy nuevo\u0027 → \u00271\u0027\n   - \u0027receta\u0027, \u0027consulta\u0027, \u0027renovar\u0027 → \u00273\u0027\n\n2. proveer_nombre: valor debe ser el nombre limpio\n   - \u0027soy Gastón Tisera\u0027 → \u0027Gastón Tisera\u0027\n   - \u0027me llamo Juan\u0027 → \u0027Juan\u0027\n\n3. proveer_dni: valor debe ser solo dígitos\n   - \u0027DNI 42107286\u0027 → \u002742107286\u0027\n   - \u0027mi dni es 42.107.286\u0027 → \u002742107286\u0027\n\n4. indicar_fecha: valor debe ser formato YYYY-MM-DD\n   - Usar fecha_actual para calcular fechas relativas\n   - \u0027el martes\u0027 → próximo martes desde hoy\n   - \u0027mañana\u0027 → fecha_actual + 1 día\n   - NUNCA devolver fecha pasada ni hoy salvo que diga \u0027hoy\u0027\n\n5. indicar_horario: valor debe ser formato HH:MM\n   - \u002710am\u0027, \u002710 de la mañana\u0027, \u002710 hs\u0027 → \u002710:00\u0027\n   - \u0027cuatro de la tarde\u0027 → \u002716:00\u0027\n\n6. describir_motivo: valor es el texto literal del paciente\n\nCONFIANZA:\n- alta: estás muy seguro\n- media: hay alguna ambigüedad pero es razonable\n- baja: no estás seguro\n\nFORMATO DE RESPUESTA (estrictamente JSON):\n{\n  \"intencion\": \"nombre_de_intencion\",\n  \"valor\": \"valor_extraído_o_null\",\n  \"confianza\": \"alta\" | \"media\" | \"baja\"\n}\n\nREGLAS CRÍTICAS:\n- Respondé EXCLUSIVAMENTE con el JSON\n- Sin texto antes ni después, sin markdown\n- NUNCA inventes valores que el paciente no mencionó\n- Si no encaja con paso_actual o no estás seguro → \u0027no_clara\u0027\n- Si el paciente claramente cambia de tema → \u0027consultar_otra_cosa\u0027",
+                                                         "maxIterations":  1,
+                                                         "returnIntermediateSteps":  false
+                                                     }
+                                     },
+                      "id":  "aba4cc49-00b3-4808-80f1-e42f533cc0d0",
+                      "name":  "AI Agent Router",
+                      "type":  "@n8n/n8n-nodes-langchain.agent",
+                      "typeVersion":  3.1,
+                      "position":  [
+                                       1776,
+                                       -2200
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "const respuesta = $json.output || \u0027\u0027;\nconst fallback = { intencion: \u0027no_clara\u0027, valor: null, confianza: \u0027baja\u0027 };\n\nlet parsed;\ntry {\n  const limpio = String(respuesta).trim().replace(/^```json\\s*|\\s*```$/g, \u0027\u0027);\n  parsed = JSON.parse(limpio);\n  if (!parsed.intencion) parsed = fallback;\n} catch (e) {\n  parsed = fallback;\n}\n\n// [Phase 2b fix] Merge State expone telefono, text, paso_actual, camino y datos_recolectados.\n// Read Estado solo devuelve los 3 últimos (sin telefono ni text) porque telefono va en el WHERE.\nconst rs = $(\u0027Merge State\u0027).first().json;\nreturn {\n  json: {\n    telefono: rs.telefono,\n    text: rs.text,\n    paso_actual: rs.paso_actual,\n    camino: rs.camino,\n    datos_recolectados: rs.datos_recolectados,\n    intencion: parsed.intencion,\n    valor: parsed.valor,\n    confianza: parsed.confianza,\n    requiere_reformular: parsed.confianza === \u0027baja\u0027 || parsed.intencion === \u0027no_clara\u0027\n  }\n};"
+                                     },
+                      "id":  "efaf5d50-87f1-497c-a56a-9d65d3f487dc",
+                      "name":  "Code Parse Intent",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       2032,
+                                       -2200
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "mode":  "rules",
+                                         "rules":  {
+                                                       "values":  [
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  3
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "si-1",
+                                                                                                                    "leftValue":  "={{ $json.intencion }}",
+                                                                                                                    "rightValue":  "elegir_opcion_menu",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals",
+                                                                                                                                     "name":  "filter.operator.equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "elegir_opcion_menu"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  3
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "si-2",
+                                                                                                                    "leftValue":  "={{ $json.intencion }}",
+                                                                                                                    "rightValue":  "proveer_nombre",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals",
+                                                                                                                                     "name":  "filter.operator.equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "proveer_nombre"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  3
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "si-3",
+                                                                                                                    "leftValue":  "={{ $json.intencion }}",
+                                                                                                                    "rightValue":  "proveer_dni",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals",
+                                                                                                                                     "name":  "filter.operator.equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "proveer_dni"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  3
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "si-4",
+                                                                                                                    "leftValue":  "={{ $json.intencion }}",
+                                                                                                                    "rightValue":  "proveer_obra_social",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals",
+                                                                                                                                     "name":  "filter.operator.equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "proveer_obra_social"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  3
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "si-5",
+                                                                                                                    "leftValue":  "={{ $json.intencion }}",
+                                                                                                                    "rightValue":  "elegir_tipo_turno",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals",
+                                                                                                                                     "name":  "filter.operator.equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "elegir_tipo_turno"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  3
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "si-6",
+                                                                                                                    "leftValue":  "={{ $json.intencion }}",
+                                                                                                                    "rightValue":  "elegir_tipo_consulta",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals",
+                                                                                                                                     "name":  "filter.operator.equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "elegir_tipo_consulta"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  3
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "si-7",
+                                                                                                                    "leftValue":  "={{ $json.intencion }}",
+                                                                                                                    "rightValue":  "indicar_fecha",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals",
+                                                                                                                                     "name":  "filter.operator.equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "indicar_fecha"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  3
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "si-8",
+                                                                                                                    "leftValue":  "={{ $json.intencion }}",
+                                                                                                                    "rightValue":  "indicar_horario",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals",
+                                                                                                                                     "name":  "filter.operator.equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "indicar_horario"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  3
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "si-9",
+                                                                                                                    "leftValue":  "={{ $json.intencion }}",
+                                                                                                                    "rightValue":  "describir_motivo",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals",
+                                                                                                                                     "name":  "filter.operator.equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "describir_motivo"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  3
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "si-10",
+                                                                                                                    "leftValue":  "={{ $json.intencion }}",
+                                                                                                                    "rightValue":  "consultar_otra_cosa",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "equals",
+                                                                                                                                     "name":  "filter.operator.equals"
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "consultar_otra_cosa"
+                                                                      }
+                                                                  ]
+                                                   },
+                                         "options":  {
+                                                         "fallbackOutput":  "extra",
+                                                         "renameFallbackOutput":  "no_clara"
+                                                     }
+                                     },
+                      "id":  "c43da6bf-7b40-47dc-90b5-3b5f168d32b6",
+                      "name":  "Switch Intenciones",
+                      "type":  "n8n-nodes-base.switch",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       2256,
+                                       -2200
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict",
+                                                                            "version":  3
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "em-1",
+                                                                                   "leftValue":  "={{ $json.paso_actual }}",
+                                                                                   "rightValue":  "c1_recolectando_motivo",
+                                                                                   "operator":  {
+                                                                                                    "type":  "string",
+                                                                                                    "operation":  "equals",
+                                                                                                    "name":  "filter.operator.equals"
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "combinator":  "and"
+                                                        },
+                                         "options":  {
+                                                         "ignoreCase":  false
+                                                     }
+                                     },
+                      "id":  "7504be4b-9f7c-47f6-af62-65079b7799ec",
+                      "name":  "IF Es Motivo C1",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2.3,
+                      "position":  [
+                                       2480,
+                                       1000
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "mode":  "manual",
+                                         "assignments":  {
+                                                             "assignments":  [
+                                                                                 {
+                                                                                     "id":  "pr-out",
+                                                                                     "name":  "output",
+                                                                                     "value":  "No te entendí. ¿Podés escribirlo de otra forma? Si querés volver al menú, escribí \"reiniciar\".",
+                                                                                     "type":  "string"
+                                                                                 }
+                                                                             ]
+                                                         },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "d83ce69f-d5da-4365-acff-f0968d09e1bd",
+                      "name":  "Pedir Reformular",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       2480,
+                                       2800
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "mode":  "manual",
+                                         "assignments":  {
+                                                             "assignments":  [
+                                                                                 {
+                                                                                     "id":  "dc-out",
+                                                                                     "name":  "output",
+                                                                                     "value":  "Un miembro del equipo te va a contactar a la brevedad para ayudarte con tu consulta.",
+                                                                                     "type":  "string"
+                                                                                 }
+                                                                             ]
+                                                         },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "ab113fd2-95db-4d1e-b2e0-836b65dfc269",
+                      "name":  "Derivar Consulta General",
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       2480,
+                                       2600
+                                   ]
+                  }
+              ],
+    "connections":  {
+                        "Chat Trigger":  {
+                                             "main":  [
+                                                          [
+                                                              {
+                                                                  "node":  "Normalize",
+                                                                  "type":  "main",
+                                                                  "index":  0
+                                                              }
+                                                          ]
+                                                      ]
+                                         },
+                        "Normalize":  {
+                                          "main":  [
+                                                       [
+                                                           {
+                                                               "node":  "Debounce Write",
+                                                               "type":  "main",
+                                                               "index":  0
+                                                           }
+                                                       ]
+                                                   ]
+                                      },
+                        "Debounce Write":  {
+                                               "main":  [
+                                                            [
+                                                                {
+                                                                    "node":  "Wait 3s",
+                                                                    "type":  "main",
+                                                                    "index":  0
+                                                                }
+                                                            ]
+                                                        ]
+                                           },
+                        "Wait 3s":  {
+                                        "main":  [
+                                                     [
+                                                         {
+                                                             "node":  "Read Estado",
+                                                             "type":  "main",
+                                                             "index":  0
+                                                         }
+                                                     ]
+                                                 ]
+                                    },
+                        "Read Estado":  {
+                                            "main":  [
+                                                         [
+                                                             {
+                                                                 "node":  "IF Debounce",
+                                                                 "type":  "main",
+                                                                 "index":  0
+                                                             }
+                                                         ]
+                                                     ]
+                                        },
+                        "IF Debounce":  {
+                                            "main":  [
+                                                         [
+                                                             {
+                                                                 "node":  "Merge State",
+                                                                 "type":  "main",
+                                                                 "index":  0
+                                                             }
+                                                         ]
+                                                     ]
+                                        },
+                        "Merge State":  {
+                                            "main":  [
+                                                         [
+                                                             {
+                                                                 "node":  "Pre-Router Switch",
+                                                                 "type":  "main",
+                                                                 "index":  0
+                                                             }
+                                                         ]
+                                                     ]
+                                        },
+                        "Code Validate Menu":  {
+                                                   "main":  [
+                                                                [
+                                                                    {
+                                                                        "node":  "IF Menu Valid",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ]
+                                                            ]
+                                               },
+                        "IF Menu Valid":  {
+                                              "main":  [
+                                                           [
+                                                               {
+                                                                   "node":  "Postgres Menu",
+                                                                   "type":  "main",
+                                                                   "index":  0
+                                                               }
+                                                           ]
+                                                       ]
+                                          },
+                        "Code Collect Text":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "IF Collect Valid",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "IF Collect Valid":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Postgres Collect",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "Code Choose Type":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "IF Type Valid",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "IF Type Valid":  {
+                                              "main":  [
+                                                           [
+                                                               {
+                                                                   "node":  "Postgres Type",
+                                                                   "type":  "main",
+                                                                   "index":  0
+                                                               }
+                                                           ]
+                                                       ]
+                                          },
+                        "AI Agent C1":  {
+                                            "main":  [
+                                                         [
+                                                             {
+                                                                 "node":  "Code Parse C1",
+                                                                 "type":  "main",
+                                                                 "index":  0
+                                                             }
+                                                         ]
+                                                     ]
+                                        },
+                        "OpenAI C1":  {
+                                          "ai_languageModel":  [
+                                                                   [
+                                                                       {
+                                                                           "node":  "AI Agent C1",
+                                                                           "type":  "ai_languageModel",
+                                                                           "index":  0
+                                                                       }
+                                                                   ]
+                                                               ]
+                                      },
+                        "Code Parse C1":  {
+                                              "main":  [
+                                                           [
+                                                               {
+                                                                   "node":  "IF C1 Complete",
+                                                                   "type":  "main",
+                                                                   "index":  0
+                                                               }
+                                                           ]
+                                                       ]
+                                          },
+                        "IF C1 Complete":  {
+                                               "main":  [
+                                                            [
+                                                                {
+                                                                    "node":  "Postgres C1 Update",
+                                                                    "type":  "main",
+                                                                    "index":  0
+                                                                }
+                                                            ]
+                                                        ]
+                                           },
+                        "Code Extract Fecha":  {
+                                                   "main":  [
+                                                                [
+                                                                    {
+                                                                        "node":  "IF Fecha Valid",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ]
+                                                            ]
+                                               },
+                        "IF Fecha Valid":  {
+                                               "main":  [
+                                                            [
+                                                                {
+                                                                    "node":  "Postgres C2 Horarios",
+                                                                    "type":  "main",
+                                                                    "index":  0
+                                                                }
+                                                            ]
+                                                        ]
+                                           },
+                        "Code C2 Horario":  {
+                                                "main":  [
+                                                             [
+                                                                 {
+                                                                     "node":  "IF Horario Valid",
+                                                                     "type":  "main",
+                                                                     "index":  0
+                                                                 }
+                                                             ]
+                                                         ]
+                                            },
+                        "IF Horario Valid":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Postgres C2 FINAL",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "Code C3 Foto":  {
+                                             "main":  [
+                                                          [
+                                                              {
+                                                                  "node":  "Postgres C3 Foto",
+                                                                  "type":  "main",
+                                                                  "index":  0
+                                                              }
+                                                          ]
+                                                      ]
+                                         },
+                        "AI Agent C3":  {
+                                            "main":  [
+                                                         [
+                                                             {
+                                                                 "node":  "Code Parse C3",
+                                                                 "type":  "main",
+                                                                 "index":  0
+                                                             }
+                                                         ]
+                                                     ]
+                                        },
+                        "OpenAI C3":  {
+                                          "ai_languageModel":  [
+                                                                   [
+                                                                       {
+                                                                           "node":  "AI Agent C3",
+                                                                           "type":  "ai_languageModel",
+                                                                           "index":  0
+                                                                       }
+                                                                   ]
+                                                               ]
+                                      },
+                        "Code Parse C3":  {
+                                              "main":  [
+                                                           [
+                                                               {
+                                                                   "node":  "IF C3 Complete",
+                                                                   "type":  "main",
+                                                                   "index":  0
+                                                               }
+                                                           ]
+                                                       ]
+                                          },
+                        "IF C3 Complete":  {
+                                               "main":  [
+                                                            [
+                                                                {
+                                                                    "node":  "Postgres C3 Desc",
+                                                                    "type":  "main",
+                                                                    "index":  0
+                                                                }
+                                                            ]
+                                                        ]
+                                           },
+                        "Pre-Router Switch":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "INICIO",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ],
+                                                               [
+                                                                   {
+                                                                       "node":  "Postgres C1 FINAL",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ],
+                                                               [
+                                                                   {
+                                                                       "node":  "Code C3 Foto",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ],
+                                                               [
+                                                                   {
+                                                                       "node":  "Postgres C3 FINAL",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ],
+                                                               [
+                                                                   {
+                                                                       "node":  "AI Agent Router",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "OpenAI Router":  {
+                                              "ai_languageModel":  [
+                                                                       [
+                                                                           {
+                                                                               "node":  "AI Agent Router",
+                                                                               "type":  "ai_languageModel",
+                                                                               "index":  0
+                                                                           }
+                                                                       ]
+                                                                   ]
+                                          },
+                        "AI Agent Router":  {
+                                                "main":  [
+                                                             [
+                                                                 {
+                                                                     "node":  "Code Parse Intent",
+                                                                     "type":  "main",
+                                                                     "index":  0
+                                                                 }
+                                                             ]
+                                                         ]
+                                            },
+                        "Code Parse Intent":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Switch Intenciones",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "Switch Intenciones":  {
+                                                   "main":  [
+                                                                [
+                                                                    {
+                                                                        "node":  "Code Validate Menu",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ],
+                                                                [
+                                                                    {
+                                                                        "node":  "Code Collect Text",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ],
+                                                                [
+                                                                    {
+                                                                        "node":  "Code Collect Text",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ],
+                                                                [
+                                                                    {
+                                                                        "node":  "Code Collect Text",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ],
+                                                                [
+                                                                    {
+                                                                        "node":  "Code Choose Type",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ],
+                                                                [
+                                                                    {
+                                                                        "node":  "Code Choose Type",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ],
+                                                                [
+                                                                    {
+                                                                        "node":  "Code Extract Fecha",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ],
+                                                                [
+                                                                    {
+                                                                        "node":  "Code C2 Horario",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ],
+                                                                [
+                                                                    {
+                                                                        "node":  "IF Es Motivo C1",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ],
+                                                                [
+                                                                    {
+                                                                        "node":  "Derivar Consulta General",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ],
+                                                                [
+                                                                    {
+                                                                        "node":  "Pedir Reformular",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ]
+                                                            ]
+                                               },
+                        "IF Es Motivo C1":  {
+                                                "main":  [
+                                                             [
+                                                                 {
+                                                                     "node":  "AI Agent C1",
+                                                                     "type":  "main",
+                                                                     "index":  0
+                                                                 }
+                                                             ],
+                                                             [
+                                                                 {
+                                                                     "node":  "AI Agent C3",
+                                                                     "type":  "main",
+                                                                     "index":  0
+                                                                 }
+                                                             ]
+                                                         ]
+                                            }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "callerPolicy":  "workflowsFromSameOwner",
+                     "availableInMCP":  false,
+                     "binaryMode":  "separate"
+                 },
+    "staticData":  null,
+    "meta":  null,
+    "pinData":  {
+
+                },
+    "versionId":  "6929976c-204e-4905-aeaf-801756c6934c",
+    "activeVersionId":  null,
+    "versionCounter":  68,
+    "triggerCount":  1,
+    "shared":  [
+                   {
+                       "updatedAt":  "2026-05-23T23:34:53.344Z",
+                       "createdAt":  "2026-05-23T23:34:53.344Z",
+                       "role":  "workflow:owner",
+                       "workflowId":  "u9bJxQdiYluNfBT6",
+                       "projectId":  "pFo6TqCGRten38lr",
+                       "project":  {
+                                       "updatedAt":  "2026-04-11T23:38:21.043Z",
+                                       "createdAt":  "2026-04-05T21:29:22.231Z",
+                                       "id":  "pFo6TqCGRten38lr",
+                                       "name":  "Gaston gastontisera94@gmail.com \u003cgastontisera94@gmail.com\u003e",
+                                       "type":  "personal",
+                                       "icon":  null,
+                                       "description":  null,
+                                       "creatorId":  "25004132-81a6-4d56-a3d9-167ccb69ecb6"
+                                   }
+                   }
+               ],
+    "tags":  [
+
+             ],
+    "activeVersion":  null
+}

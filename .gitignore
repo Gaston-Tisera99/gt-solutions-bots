@@ -1,0 +1,27 @@
+﻿# Carpeta de Claude Code (tiene tokens locales)
+.claude/
+
+# Configuración MCP (tiene secretos)
+.mcp.json
+
+# Secretos y credenciales
+*.env
+*.key
+secrets/
+credentials/
+
+# Archivos de debug temporal
+debug_*.json
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
+
+# Node modules si los hay
+node_modules/
+__pycache__/
+
+# Archivos personales
+notas_personales.md
